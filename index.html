@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>迷宮尋路對決 Maze Challenge</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部標題與控制列 -->
+    <header class="header-card">
+      <div class="title-row">
+        <div class="title-group">
+          <span class="title-badge" aria-hidden="true">✨</span>
+          <div>
+            <h1>迷宮尋路對決</h1>
+            <p class="subtitle">Maze Challenge · 粉紅小兔 VS 藍紫小精靈</p>
+          </div>
+        </div>
+        <label class="toggle-chip" title="開啟或關閉 BFS 探索陰影顯示">
+          <input type="checkbox" id="toggle-bfs" checked />
+          <span class="toggle-slider" aria-hidden="true"></span>
+          <span class="toggle-label">顯示 BFS 過程</span>
+        </label>
+      </div>
+
+      <div class="controls-row">
+        <div class="select-wrap">
+          <label for="difficulty-select" class="sr-only">選擇難度</label>
+          <select id="difficulty-select" class="pastel-select" aria-label="遊戲難度">
+            <option value="easy">🍬 甜蜜新手 (13×13)</option>
+            <option value="medium" selected>🌸 夢幻挑戰 (19×19)</option>
+            <option value="hard">🌟 星光極限 (25×25)</option>
+          </select>
+        </div>
+
+        <div class="btn-group">
+          <button id="btn-start" class="btn btn-primary" type="button">▶ 開始對決</button>
+          <button id="btn-replay" class="btn btn-secondary" type="button">↻ 重玩此局</button>
+          <button id="btn-new-maze" class="btn btn-secondary" type="button">🔀 換新迷宮</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 即時對戰狀態 HUD -->
+    <section class="hud-bar" aria-label="對戰狀態資訊">
+      <div class="hud-card hud-player">
+        <div class="hud-role">
+          <span class="role-dot role-dot-player" aria-hidden="true"></span>
+          <span class="role-name">粉紅小兔（你）</span>
+        </div>
+        <div class="hud-metrics">
+          <span class="metric"><strong id="player-timer">00.0s</strong></span>
+          <span class="metric-sep">·</span>
+          <span class="metric"><strong id="player-steps">0</strong> 步</span>
+        </div>
+      </div>
+
+      <div class="vs-pill" aria-hidden="true">VS</div>
+
+      <div class="hud-card hud-ai">
+        <div class="hud-role">
+          <span class="role-dot role-dot-ai" aria-hidden="true"></span>
+          <span class="role-name">藍紫小精靈 (BFS)</span>
+        </div>
+        <div class="hud-metrics">
+          <span id="ai-status" class="ai-status-tag">準備出發</span>
+          <span class="metric-sep">·</span>
+          <span class="metric">探索 <strong id="ai-explored">0</strong> 格</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 迷宮主畫布區 -->
+    <main class="maze-stage">
+      <div class="canvas-frame" id="canvas-frame">
+        <canvas id="maze-canvas" aria-label="迷宮對決遊戲畫布"></canvas>
+        <div id="stage-hint" class="stage-hint">
+          點擊「開始對決」或直接按方向鍵出發！
+        </div>
+      </div>
+
+      <!-- 圖例說明 -->
+      <div class="legend-row" aria-label="地圖圖例">
+        <span class="legend-item"><i class="swatch swatch-start"></i>起點</span>
+        <span class="legend-item"><i class="swatch swatch-end"></i>終點</span>
+        <span class="legend-item"><i class="swatch swatch-explored"></i>BFS 探索</span>
+        <span class="legend-item"><i class="swatch swatch-path"></i>最短路徑</span>
+      </div>
+    </main>
+
+    <!-- 操作提示與手機虛擬方向鍵 -->
+    <footer class="controls-footer">
+      <p class="desktop-hint">💻 電腦操作：方向鍵 <code>↑↓←→</code> 或 <code>WASD</code> 移動 · 按 <code>R</code> 重開此局 · 📱 手機可滑動或點擊方向鍵</p>
+
+      <div class="dpad" role="group" aria-label="方向控制鍵">
+        <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="向上移動">▲</button>
+        <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="向左移動">◀</button>
+        <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="向下移動">▼</button>
+        <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="向右移動">▶</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 對戰結算彈窗 -->
+  <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div id="modal-emoji" class="modal-emoji" aria-hidden="true">🏆</div>
+      <h2 id="modal-title" class="modal-title">玩家獲勝！</h2>
+      <p id="modal-subtitle" class="modal-subtitle">粉紅小兔子搶先抵達星光終點！</p>
+
+      <div class="result-stats">
+        <div class="stat-box">
+          <span class="stat-label">本局用時</span>
+          <strong id="stat-time" class="stat-value">00.0s</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">你的步數</span>
+          <strong id="stat-player-steps" class="stat-value">0 步</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">BFS 最短路徑</span>
+          <strong id="stat-shortest-steps" class="stat-value">- 步</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">AI 探索格數</span>
+          <strong id="stat-ai-explored" class="stat-value">0 格</strong>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="modal-btn-replay" class="btn btn-secondary" type="button">↻ 再玩此迷宮</button>
+        <button id="modal-btn-new" class="btn btn-primary" type="button">🔀 挑戰新迷宮</button>
+      </div>
+      <button id="modal-btn-inspect" class="btn-link" type="button">查看完整迷宮與最短路徑</button>
+    </div>
+  </div>
+
+  <!-- 勝負粒子慶祝畫布（可選柔和飄落效果） -->
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
